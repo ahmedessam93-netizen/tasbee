@@ -126,3 +126,6 @@ export function downloadedCount() {
   for (let p = 1; p <= 604; p++) if (isDownloaded(p)) n++;
   return n;
 }
+
+/** Same as downloadedCount (the web version reads its cache first). */
+export const refreshDownloaded = async () => downloadedCount();

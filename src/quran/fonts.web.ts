@@ -45,21 +45,63 @@ export function loadPage(p: number): Promise<boolean> {
   return x;
 }
 export const isLoaded = (p: number) => loaded.has(p);
-export const isDownloaded = (_p: number) => true;
-export const ensureDownloaded = (_p: number) => Promise.resolve(true);
+
+// Keeping pages for use with no connection: the offline worker (public/sw.js) stores every font
+// file the app fetches in the cache "tasbee-static". These read that cache, so the count shown in
+// Settings is what is really on the phone.
+const CACHE = 'tasbee-static';
+const kept = new Set<number>();
+const pageOfUrl = (u: string) => { const m = u.match(/(?:QCF2(\d{3})|\/p(\d+))\.ttf/); return m ? Number(m[1] || m[2]) : 0; };
+let scanned: Promise<void> | null = null;
+function scan() {
+  if (!scanned) scanned = (async () => {
+    try { const c = await caches.open(CACHE); (await c.keys()).forEach((r) => { const p = pageOfUrl(r.url); if (p) kept.add(p); }); } catch {}
+  })();
+  return scanned;
+}
+if (typeof window !== 'undefined') scan();
+async function keep(p: number): Promise<boolean> {
+  await scan();
+  if (kept.has(p)) return true;
+  for (const src of sourcesFor(p)) {
+    try {
+      const res = await fetch(src(p), { mode: 'cors' });
+      if (!res.ok) continue;
+      // store it here too, in case the offline worker is not running yet
+      try { const c = await caches.open(CACHE); if (!(await c.match(src(p)))) await c.put(src(p), res.clone()); } catch {}
+      await res.arrayBuffer(); kept.add(p); return true;
+    } catch {}
+  }
+  return false;
+}
+export const isDownloaded = (p: number) => kept.has(p);
+export const ensureDownloaded = (p: number) => keep(p);
 export function usePageFonts(pages: number[]) {
   const [, bump] = useState(0);
   const key = pages.join(',');
   useEffect(() => {
     const l = () => bump((n) => n + 1);
     listeners.add(l);
-    pages.forEach((p) => { loadPage(p); });
+    pages.forEach((p) => { loadPage(p).then((ok) => { if (ok) kept.add(p); }); });
     return () => { listeners.delete(l); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return pages.map((p) => loaded.has(p));
 }
-export async function downloadRange(from: number, to: number, onProgress?: (done: number, total: number) => void) {
-  const total = to - from + 1; onProgress?.(total, total);
-  return { done: total, failed: 0, total };
+export async function downloadRange(from: number, to: number, onProgress?: (done: number, total: number) => void, signal?: { stop?: boolean }) {
+  await scan();
+  const queue: number[] = []; for (let p = from; p <= to; p++) queue.push(p);
+  const total = queue.length; let done = 0; let failed = 0;
+  const worker = async () => {
+    while (queue.length && !signal?.stop) {
+      const p = queue.shift() as number;
+      if (await keep(p)) done++; else failed++;
+      onProgress?.(done, total);
+      if (failed >= 6 && done === 0) return; // no connection: try again later
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  return { done, failed, total };
 }
-export const downloadedCount = () => 604;
+export const downloadedCount = () => kept.size;
+/** Read what is already kept (Settings calls this when it opens). */
+export const refreshDownloaded = () => scan().then(() => kept.size);

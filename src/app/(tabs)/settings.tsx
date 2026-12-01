@@ -8,7 +8,7 @@ import { ChevronIcon, PRAYER_ICONS, ShareIcon } from '../../components/icons';
 import { Panel, Row, SectionTitle, Segmented, Toggle, Txt, useTap } from '../../components/ui';
 import { RecitationDownloads } from '../../components/RecitationDownloads';
 import { RECITER } from '../../core/recite';
-import { downloadedCount, downloadRange, TOTAL_BYTES } from '../../quran/fonts';
+import { downloadedCount, downloadRange, refreshDownloaded, TOTAL_BYTES } from '../../quran/fonts';
 import { needsHomeScreen, notificationPermission } from '../../core/notify';
 import { ar, fmtTime, times, WIN_KEYS, WIN_NAMES } from '../../core/plan';
 import { KhatmaLength } from '../../components/KhatmaLength';
@@ -143,7 +143,7 @@ function OfflineRow() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const stop = useRef({ stop: false });
-  useEffect(() => () => { stop.current.stop = true; }, []);
+  useEffect(() => { refreshDownloaded().then(setHave); return () => { stop.current.stop = true; }; }, []);
   const mb = Math.round(TOTAL_BYTES / 1e6);
   const all = have >= 604;
   const go = async () => {

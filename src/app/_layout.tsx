@@ -97,7 +97,7 @@ function Shell() {
 
   // Get today's and tomorrow's pages onto the phone quietly, so reading never waits.
   useEffect(() => {
-    if (!ready || !state.settings.onboarded || Platform.OS === 'web') return;
+    if (!ready || !state.settings.onboarded) return;
     const P = plan(latest.current);
     const t = partsOf(latest.current.settings)[(P.d + 1) % P.n];
     const sig = { stop: false };
