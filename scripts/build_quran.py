@@ -42,7 +42,10 @@ def get(url, path, binary=False):
 API = 'https://api.quran.com/api/v4/verses/by_page/%d?words=true&word_fields=code_v2,line_number,page_number,text_uthmani&fields=juz_number,hizb_number,rub_el_hizb_number,page_number&per_page=300&translations='
 for p in range(1, 605):
     get(API % p, f'{W}/api/p{p:03d}.json')
-    get(f'https://raw.githubusercontent.com/nuqayah/qpc-fonts/{FONT_COMMIT}/mushaf-v2/QCF2{p:03d}.ttf', f'{W}/fonts/QCF2{p:03d}.ttf', True)
+    # pages 72 and 250: the files at FONT_COMMIT draw 3:170 «بِمَآ ءَاتَىٰهُمُ» and the spacing of 13:10
+    # wrongly (found 1 Dec 2026 by drawing every page from both sources); Quran.com's files are correct
+    src = f'https://verses.quran.com/fonts/quran/hafs/v2/ttf/p{p}.ttf' if p in (72, 250) else f'https://raw.githubusercontent.com/nuqayah/qpc-fonts/{FONT_COMMIT}/mushaf-v2/QCF2{p:03d}.ttf'
+    get(src, f'{W}/fonts/QCF2{p:03d}.ttf', True)
 get('https://api.quran.com/api/v4/chapters?language=ar', f'{W}/api/chapters.json')
 
 words, verses = {}, {}

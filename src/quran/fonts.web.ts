@@ -5,11 +5,18 @@ import { useEffect, useState } from 'react';
 import { Q } from './index';
 
 const C = Q.fontCommit;
-const SOURCES = [
+const ALL = [
   (p: number) => `https://cdn.jsdelivr.net/gh/nuqayah/qpc-fonts@${C}/mushaf-v2/QCF2${String(p).padStart(3, '0')}.ttf`,
   (p: number) => `https://raw.githubusercontent.com/nuqayah/qpc-fonts/${C}/mushaf-v2/QCF2${String(p).padStart(3, '0')}.ttf`,
   (p: number) => `https://verses.quran.com/fonts/quran/hafs/v2/ttf/p${p}.ttf`,
 ];
+// Pages 72 and 250: the copies at the pinned commit draw two words wrongly (3:170 «بِمَآ ءَاتَىٰهُمُ»,
+// and the spacing of 13:10 «بِهِۦ وَمَنْ»). Quran.com's corrected files are used, with a copy on our site.
+const FIXED: Record<number, ((p: number) => string)[]> = {
+  72: [(p) => `https://verses.quran.com/fonts/quran/hafs/v2/ttf/p${p}.ttf`, (p) => `https://ahmedessam93-netizen.github.io/Awradna/quran/fonts/p${p}.ttf`],
+  250: [(p) => `https://verses.quran.com/fonts/quran/hafs/v2/ttf/p${p}.ttf`, (p) => `https://ahmedessam93-netizen.github.io/Awradna/quran/fonts/p${p}.ttf`],
+};
+const sourcesFor = (p: number) => FIXED[p] || ALL;
 export const family = (p: number) => `qcf2_${p}`;
 export const TOTAL_BYTES = Q.fonts.reduce((a, f) => a + f[0], 0);
 
@@ -21,7 +28,7 @@ export function loadPage(p: number): Promise<boolean> {
   let x = loading.get(p);
   if (!x) {
     x = (async () => {
-      for (const src of SOURCES) {
+      for (const src of sourcesFor(p)) {
         try {
           // load through FontFace directly so a failed server can fall through to the next
           const face = new (window as any).FontFace(family(p), `url(${src(p)})`);
@@ -31,7 +38,7 @@ export function loadPage(p: number): Promise<boolean> {
           return true;
         } catch {}
       }
-      try { await Font.loadAsync({ [family(p)]: SOURCES[0](p) }); loaded.add(p); listeners.forEach((l) => l()); return true; } catch { return false; }
+      try { await Font.loadAsync({ [family(p)]: sourcesFor(p)[0](p) }); loaded.add(p); listeners.forEach((l) => l()); return true; } catch { return false; }
     })().finally(() => loading.delete(p));
     loading.set(p, x);
   }
