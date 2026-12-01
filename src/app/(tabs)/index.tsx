@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookIcon, BookmarkIcon, ChevronIcon, LampIcon, PinIcon, PRAYER_ICONS, StarIcon } from '../../components/icons';
 import { Head, HeroButton, HeroCard, SitRow, StripDay, Tiles, Timeline, WeekStrip } from '../../components/dash';
 import { Panel, Stat, Txt, useTap } from '../../components/ui';
-import { addDays, ar, DAY_NAMES, dkey, fmtTime, MN, ORDINALS, PG, plan, sitLabel, sitPages, streak, weekOf } from '../../core/plan';
+import { ar, DAY_NAMES, DAYS, fmtTime, khatmaName, MN, PG, plan, sitLabel, sitPages, streak, stripOf, weekOf } from '../../core/plan';
 import { useStore, useViewPlan } from '../../core/store';
 import { useUpdate } from '../../core/update';
 import { minutesFor } from '../../quran';
@@ -37,15 +37,15 @@ export default function Today() {
   const w = P.wins[P.nextIdx];
   const isLast = P.nextIdx === 4;
   const placePage = P.at ? Number(P.at.split(':')[1]) : null;
-  const contLabel = placePage ? `تابع من ص ${ar(placePage)}` : `ابدأ الحزب ${ORDINALS[P.d]}`;
+  const contLabel = placePage ? `تابع من ص ${ar(placePage)}` : `ابدأ ${P.unit}`;
   const portion = P.part.sittings[P.nextIdx];
   let eyebrow = '', title = '', line = '', cta = '', secondary = false, eyeTone: 'now' | 'done' | 'plain' = 'now';
   if (!isToday && !P.complete) {
     eyebrow = isPast ? (P.readW > 0 ? 'يوم سابق لم يكتمل' : 'يوم سابق') : 'يوم قادم';
-    title = `الحزب ${ORDINALS[P.d]}`;
+    title = P.unit;
     line = isPast ? `بقي ${PG(Math.max(1, pages(P.left)))}، اقرأها متى شئت.` : `${PG(pages(P.total))}، يبدأ بعد فجر ذلك اليوم. يمكنك قراءته الآن إن شئت.`;
     cta = contLabel; eyeTone = 'plain';
-  } else if (P.complete) { eyebrow = 'اكتمل حزب اليوم'; title = `تمّ الحزب ${ORDINALS[P.d]}`; line = isToday ? 'تقبّل الله. حزب الغد يبدأ بعد الفجر.' : 'تقبّل الله.'; eyeTone = 'done'; }
+  } else if (P.complete) { eyebrow = `اكتمل ${P.noun} اليوم`; title = `تمّ ${P.unit}`; line = isToday ? `تقبّل الله. ${P.noun} الغد يبدأ بعد الفجر.` : 'تقبّل الله.'; eyeTone = 'done'; }
   else if (P.curDone && P.nextIdx > P.cur) { eyebrow = `أتممت جلسة ${P.wins[P.cur].name}`; title = `القادمة: جلسة ${w.name}`; line = `بعد صلاة ${w.name}، ${fmtTime(w.time)}`; cta = contLabel; secondary = true; eyeTone = 'done'; }
   else {
     eyebrow = `الآن، بعد صلاة ${w.name}`;
@@ -67,10 +67,10 @@ export default function Today() {
   const week = weekOf(state, P);
   const weekDone = week.filter((x) => x.full).length;
   const run = useMemo(() => streak(state, plan(state, now)), [state, now]);
-  // the parts of this week that were left unfinished on their days
+  // the parts of this khatma that were left unfinished on their days
   const missed = isToday ? week.filter((x) => !x.full && x.key < P.key) : [];
-  const strip: StripDay[] = week.map((x) => ({ key: x.key, name: SHORT[x.date.getDay()], num: ar(x.d + 1), frac: x.n / 5, full: x.full, today: x.key === todayKey, selected: x.key === P.key,
-    a11y: `الحزب ${ORDINALS[x.d]}، ${DAY_NAMES[x.date.getDay()]}${x.key === todayKey ? '، اليوم' : ''}${x.full ? '، مكتمل' : ''}` }));
+  const strip: StripDay[] = stripOf(week, P.d).map((x) => ({ key: x.key, name: SHORT[x.date.getDay()], num: ar(x.d + 1), frac: x.n / 5, full: x.full, today: x.key === todayKey, selected: x.key === P.key,
+    a11y: `${x.unit}، ${DAY_NAMES[x.date.getDay()]}${x.key === todayKey ? '، اليوم' : ''}${x.full ? '، مكتمل' : ''}` }));
   const city = state.settings.cityName || '';
   const g = P.date;
   const dateLine = [hijri(g), `${ar(g.getDate())} ${MONTHS[g.getMonth()]}`].filter(Boolean).join('، ');
@@ -82,7 +82,7 @@ export default function Today() {
         <Animated.View entering={FadeInDown.duration(500)} style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
           <View style={{ flex: 1 }}>
             <Txt v="label">{offset === 0 ? dateLine : `${offset === -1 ? 'أمس' : offset === 1 ? 'غدًا' : offset < 0 ? 'يوم سابق' : 'يوم قادم'}، ${dateLine}`}</Txt>
-            <Txt v="display" numberOfLines={1} adjustsFontSizeToFit>{`الحزب ${ORDINALS[P.d]}`}</Txt>
+            <Txt v="display" numberOfLines={1} adjustsFontSizeToFit>{P.n === 7 || P.n === 30 ? P.unit : `${P.unit} من ${ar(P.n)}`}</Txt>
             <Txt v="meta" numberOfLines={1}>{P.part.name}</Txt>
           </View>
           {city ? (
@@ -94,7 +94,7 @@ export default function Today() {
           ) : null}
         </Animated.View>
 
-        {/* the seven parts of the week: tap one to open it */}
+        {/* the days of the khatma (seven at a time): tap one to open it */}
         <Animated.View entering={FadeInDown.delay(40).duration(500)}>
           <WeekStrip days={strip} onPick={(k) => setViewDay(k === todayKey ? null : k)} />
         </Animated.View>
@@ -132,7 +132,7 @@ export default function Today() {
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Stat value={ar(run)} label={run === 1 ? 'يوم متتالٍ' : 'أيام متتالية'} tone={run > 0 ? 'gold' : undefined} />
               <View style={{ width: 1, height: 34, backgroundColor: p.rule }} />
-              <Stat value={`${ar(weekDone)} / ٧`} label="أحزاب هذا الأسبوع" tone={weekDone > 0 ? 'now' : undefined} />
+              <Stat value={`${ar(weekDone)} / ${ar(P.n)}`} label={P.n === 7 ? 'أحزاب هذا الأسبوع' : 'أيام هذه الختمة'} tone={weekDone > 0 ? 'now' : undefined} />
               <View style={{ width: 1, height: 34, backgroundColor: p.rule }} />
               <Stat value={ar(state.khatma.count)} label="ختمات مكتملة" />
             </View>
@@ -149,13 +149,13 @@ export default function Today() {
 
         {missed.length ? (
           <Animated.View entering={FadeInDown.delay(220).duration(600)}>
-            <Head title="ما فاتك هذا الأسبوع" />
+            <Head title={P.n === 7 ? 'ما فاتك هذا الأسبوع' : 'ما فاتك من هذه الختمة'} />
             <Panel>
               {missed.map((x, i) => (
-                <Pressable key={x.key} onPress={() => { tap(); setViewDay(x.key); }} accessibilityRole="button" accessibilityLabel={`افتح الحزب ${ORDINALS[x.d]}، ${DAY_NAMES[x.date.getDay()]}`}
+                <Pressable key={x.key} onPress={() => { tap(); setViewDay(x.key); }} accessibilityRole="button" accessibilityLabel={`افتح ${x.unit}، ${DAY_NAMES[x.date.getDay()]}`}
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, opacity: pressed ? 0.6 : 1, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: p.rule })}>
                   <View style={{ flex: 1 }}>
-                    <Txt v="body" style={{ fontFamily: F.uiMed }}>{`الحزب ${ORDINALS[x.d]}: ${x.part.name}`}</Txt>
+                    <Txt v="body" style={{ fontFamily: F.uiMed }}>{`${x.unit}: ${x.part.name}`}</Txt>
                     <Txt v="label">{`${DAY_NAMES[x.date.getDay()]}، ${x.n ? `قرأت ${ar(x.n)} من ٥ جلسات` : 'لم يبدأ'}`}</Txt>
                   </View>
                   <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: F.uiBold, fontSize: 13.5, color: p.turqHi }}>اقرأه</Text>
@@ -173,7 +173,7 @@ export default function Today() {
             { key: 'mushaf', icon: <BookIcon size={22} color={p.goldLight} />, title: 'المصحف', sub: state.mushafPage ? `تابع من الصفحة ${ar(state.mushafPage)}` : 'اقرأ من أي موضع', onPress: () => router.push({ pathname: '/reader', params: { mode: 'mushaf', page: String(state.mushafPage || 1) } }) },
             { key: 'marks', icon: <BookmarkIcon size={22} color={p.goldLight} />, title: 'علاماتك', sub: (state.bookmarks || []).length ? PG((state.bookmarks || []).length) : 'لا علامات بعد', onPress: () => router.navigate('/mushaf') },
             { key: 'dua', icon: <StarIcon size={22} color={p.goldLight} />, title: 'دعاء ختم القرآن', sub: 'يُقرأ عند تمام الختمة', onPress: () => router.push('/khatma') },
-            { key: 'idea', icon: <LampIcon size={22} color={p.goldLight} />, title: 'على منهاج الصحابة', sub: 'لماذا سبعة أيام؟', onPress: () => router.push('/idea') },
+            { key: 'idea', icon: <LampIcon size={22} color={p.goldLight} />, title: 'على منهاج الصحابة', sub: P.n === 7 ? 'لماذا سبعة أيام؟' : `${khatmaName(state.settings)}، والتسبيع`, onPress: () => router.push('/idea') },
           ]} />
         </Animated.View>
       </View>

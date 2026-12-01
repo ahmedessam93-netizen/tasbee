@@ -3,7 +3,7 @@
     "name": "قرآن (تسبيع)",
     "slug": "ahmed-essam",
     "scheme": "tasbee",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -22,7 +22,7 @@
     },
     "android": {
       "package": "com.tasbee.quran",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
         "backgroundColor": "#0A2C26",
@@ -144,6 +144,13 @@
         "projectId": "f4abe883-2138-45dd-a1c9-d6dd0295d6b6"
       }
     },
-    "owner": "ahmedessam287s-team"
+    "owner": "ahmedessam287s-team",
+    "runtimeVersion": "tasbee-1",
+    "updates": {
+      "url": "https://u.expo.dev/f4abe883-2138-45dd-a1c9-d6dd0295d6b6",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "enabled": true
+    }
   }
 }

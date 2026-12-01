@@ -14,10 +14,11 @@ import { configureNotifications, refreshReminders } from '../core/notify';
 import { loadState, StoreProvider, useStore } from '../core/store';
 import { refreshWidgets } from '../core/widgets';
 import { travelCheck } from '../core/location';
-import { plan } from '../core/plan';
+import { partsOf, plan } from '../core/plan';
 import { downloadRange } from '../quran/fonts';
-import { PARTS } from '../quran';
 import { reportError, startMonitor } from '../core/monitor';
+import { startOta } from '../core/ota';
+import { audio } from '../core/player';
 import { newId, setSharing, track } from '../core/track';
 import { usePalette } from '../theme';
 
@@ -43,6 +44,8 @@ function Shell() {
   const { ready, state, setSettings } = useStore();
   // anonymous help for improving the app: a count of opens and error reports (Settings turns it off)
   const opened = useRef(false);
+  // newer code arrives by itself (not while a recitation is playing)
+  useEffect(() => { if (ready) startOta(() => !audio.playing); }, [ready]);
   useEffect(() => {
     if (!ready) return;
     const share = state.settings.share !== false;
@@ -96,11 +99,11 @@ function Shell() {
   useEffect(() => {
     if (!ready || !state.settings.onboarded || Platform.OS === 'web') return;
     const P = plan(latest.current);
-    const t = PARTS[(P.d + 1) % 7];
+    const t = partsOf(latest.current.settings)[(P.d + 1) % P.n];
     const sig = { stop: false };
     downloadRange(P.part.pages[0], P.part.pages[1], undefined, sig).then(() => { if (!sig.stop) downloadRange(t.pages[0], t.pages[1], undefined, sig); });
     return () => { sig.stop = true; };
-  }, [ready, state.settings.onboarded, state.settings.startDay]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, state.settings.onboarded, state.settings.startDay, state.settings.days, state.settings.startDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!fontsLoaded || !ready) return <View style={{ flex: 1, backgroundColor: p.sky[2] }} />;
 

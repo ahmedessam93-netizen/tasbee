@@ -5,6 +5,8 @@ import { AudioPlayer, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 export type PlayerEvents = { onEnd: () => void; onError: () => void; onRemote: (what: 'play' | 'pause' | 'next' | 'prev') => void; onPaused: () => void };
 export type Player = { prime: () => void; play: (uri: string, title: string, artist: string) => void; pause: () => void; resume: () => void; stop: () => void; preload: (uri: string) => void; release: () => void };
 
+/** Whether a recitation is sounding now (an update waits for it to end). */
+export const audio = { playing: false };
 export function createPlayer(ev: PlayerEvents): Player {
   let p: AudioPlayer | null = null; let ours = false; let wasPlaying = false; let watch: ReturnType<typeof setTimeout> | null = null;
   const unwatch = () => { if (watch) { clearTimeout(watch); watch = null; } };
@@ -17,6 +19,7 @@ export function createPlayer(ev: PlayerEvents): Player {
       // a pause we did not ask for: a call, the headphones pulled out, the lock-screen button
       if (wasPlaying && !st.playing && st.isLoaded && !st.isBuffering && !ours) ev.onPaused();
       if (st.playing) { wasPlaying = true; ours = false; }
+      audio.playing = !!st.playing;
     });
     return pl;
   };

@@ -16,7 +16,7 @@ import { Shamsa } from '../components/ornaments';
 import { Pager, PagerHandle } from '../components/Pager';
 import { Bar, GlassButton, GoldButton, IconButton, Sky, Txt, useTap } from '../components/ui';
 import { leave } from '../core/nav';
-import { ar, fmtTime, itemsFor, MN, ORDINALS, PG, planForDay, RItem, sitLabel, sitPages, weekComplete } from '../core/plan';
+import { ar, fmtTime, itemsFor, MN, PG, planForDay, RItem, sitLabel, sitPages, unitOf, weekComplete } from '../core/plan';
 import { ayahAt, count as ayahCount, firstOn, Key, labelOf, lastBy, order, pageOf, placeOf, RECITER, shortLabel } from '../core/recite';
 import { useStore } from '../core/store';
 import { TAFSIR, tafsirOf } from '../core/tafsir';
@@ -246,9 +246,9 @@ export default function Reader() {
   const finInfo = () => {
     const done = state.days[P.key]?.done || {};
     const missing = [0, 1, 2, 3, 4].filter((j) => !done[j]).map((j) => P.wins[j].name);
-    if (missing.length) return { title: `أتممتَ جلسة ${P.wins[4].name}`, line: `بقي من الحزب ${ORDINALS[P.d]}: ${missing.length > 1 ? 'جلسات' : 'جلسة'} ${missing.join('، ')}. اضغطها في الصفحة الرئيسية متى شئت.` };
+    if (missing.length) return { title: `أتممتَ جلسة ${P.wins[4].name}`, line: `بقي من ${P.unit}: ${missing.length > 1 ? 'جلسات' : 'جلسة'} ${missing.join('، ')}. اضغطها في الصفحة الرئيسية متى شئت.` };
     if (khatmaNew) return { title: 'ختمتَ القرآن الكريم', line: `ختمة رقم ${ar(state.khatma.count)}. اللهم اجعل القرآن العظيم ربيع قلوبنا.` };
-    return { title: `تمّ الحزب ${ORDINALS[P.d]}`, line: P.d === 6 ? 'بقيت أحزاب من هذا الأسبوع لم تكتمل، فأتمّها لتكتمل الختمة.' : `الحزب ${ORDINALS[(P.d + 1) % 7]} غدًا بعد الفجر.` };
+    return { title: `تمّ ${P.unit}`, line: P.d === P.n - 1 ? 'بقيت أيام من هذه الختمة لم تكتمل، فأتمّها لتكتمل الختمة.' : `${unitOf(state.settings, (P.d + 1) % P.n)} غدًا بعد الفجر.` };
   };
 
   return (

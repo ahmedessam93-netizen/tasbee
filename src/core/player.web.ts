@@ -7,6 +7,7 @@ export type Player = { prime: () => void; play: (uri: string, title: string, art
 // a moment of silence, to wake the element inside the touch that asked for sound
 const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
 
+export const audio = { playing: false };
 export function createPlayer(ev: PlayerEvents): Player {
   const el = new Audio(); el.preload = 'auto';
   let primed = false; let ours = false;          // `ours`: we asked for the pause, not the phone

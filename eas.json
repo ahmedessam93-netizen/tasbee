@@ -15,7 +15,8 @@
       "env": {
         "NPM_CONFIG_LEGACY_PEER_DEPS": "true",
         "EXPO_PUBLIC_CHANNEL": "direct"
-      }
+      },
+      "channel": "tasbee"
     },
     "production": {
       "android": {
@@ -23,7 +24,8 @@
       },
       "env": {
         "NPM_CONFIG_LEGACY_PEER_DEPS": "true"
-      }
+      },
+      "channel": "tasbee-store"
     },
     "simulator": {
       "ios": {

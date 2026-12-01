@@ -10,6 +10,6 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
   const s = await loadState();
   const snap = s.settings.onboarded
     ? snapshot(s, new Date())
-    : { day: 'قرآن (تسبيع)', title: 'افتح التطبيق', detail: 'لإعداد ختمة الأسبوع', progress: 0, next: '', complete: false };
+    : { day: 'قرآن (تسبيع)', title: 'افتح التطبيق', detail: 'لإعداد ختمتك', progress: 0, next: '', complete: false };
   props.renderWidget(<TasbeeWidget s={snap} size={props.widgetInfo.widgetName === 'TasbeeSmall' ? 'small' : 'medium'} />);
 }

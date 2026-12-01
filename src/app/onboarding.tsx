@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BellIcon, ChevronIcon, PinIcon, PRAYER_ICONS } from '../components/icons';
 import { Lamp } from '../components/ornaments';
 import { GlassButton, GoldButton, Panel, Txt, useTap } from '../components/ui';
+import { KhatmaLength } from '../components/KhatmaLength';
 import { CITIES } from '../core/cities';
 import { locateMe } from '../core/location';
 import { notificationPermission } from '../core/notify';
@@ -91,18 +92,11 @@ export default function Onboarding() {
 
         {step === 3 && (
           <Animated.View key="s2" entering={FadeIn.duration(500)} exiting={FadeOut.duration(200)}>
-            <Txt v="display">يوم البداية</Txt>
-            <Txt v="meta">في أي يوم تقرأ الحزب الأول (من الفاتحة إلى النساء)؟ ثم حزب كل يوم حتى تختم في سبعة أيام.</Txt>
+            <Txt v="display">ختمتك</Txt>
+            <Txt v="meta">في كم يومًا تختم؟ التسبيع سبعة أيام، حزب كل يوم. ويمكنك اختيار ١٥ أو ٣٠ يومًا أو عدد آخر، ويبقى كل يوم مقسومًا على الصلوات الخمس.</Txt>
             <Panel style={{ marginTop: 18 }}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 12 }}>
-                {[6, 0, 1, 2, 3, 4, 5].map((d) => (
-                  <Pressable key={d} onPress={() => { tap(); setSettings({ startDay: d }); }} accessibilityRole="button" accessibilityState={{ selected: s.startDay === d }}
-                    style={{ paddingHorizontal: 14, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: s.startDay === d ? p.turq : p.chipBorder, backgroundColor: s.startDay === d ? p.turqSoft : p.chip }}>
-                    <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: s.startDay === d ? F.uiBold : F.ui, fontSize: 14.5, color: s.startDay === d ? p.turqHi : p.ink }}>{DAY_NAMES[d]}</Text>
-                  </Pressable>
-                ))}
-              </View>
-              <Txt v="label" style={{ paddingBottom: 12 }}>السبت هو المعتاد. يمكنك تغييره لاحقًا من الإعدادات.</Txt>
+              <KhatmaLength compact />
+              <Txt v="label" style={{ paddingBottom: 12 }}>يمكنك تغيير ذلك لاحقًا من الإعدادات.</Txt>
             </Panel>
             <Panel style={{ marginTop: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>

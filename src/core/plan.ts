@@ -1,6 +1,7 @@
-// The weekly plan: the Quran in seven parts, one a day, each read in five sittings after the
-// five prayers. Everything (home screen, reader, notifications, widget) is computed from here.
-import { minutesFor, PARTS, Part, posOf, sittingRange } from '../quran';
+// The plan: the Quran in seven parts (or 15, 30 or any number of days), one a day, each read in
+// five sittings after the five prayers. Everything (home screen, reader, notifications, widget) is computed from here.
+import { minutesFor, Part, posOf, sittingRange } from '../quran';
+import { clampDays, partsFor } from '../quran/divide';
 import PT from './prayer';
 
 export const WIN_NAMES = ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
@@ -15,8 +16,12 @@ export type Settings = {
   /** share anonymous use and error reports (on unless turned off); anon: a random number for this install */
   share?: boolean; anon?: string;
   travel?: boolean; pageZoom?: number;
-  /** weekday (0 = Sunday … 6 = Saturday) on which the first part is read */
+  /** weekday (0 = Sunday … 6 = Saturday) on which the first part is read (seven-day khatma) */
   startDay: number;
+  /** khatma length in days (7 by default; 15, 30, or any number from 3 to 60) */
+  days?: number;
+  /** for lengths other than seven: the date (yyyy-mm-dd) of a first day */
+  startDate?: string;
 };
 /** done: sittings finished (0–4). at: the saved place, a reader item key "k:page". */
 export type DayState = { done: Record<number, number>; at?: string };
@@ -35,13 +40,13 @@ export const DEFAULTS: Settings = {
   lat: null, lng: null, method: 'egypt', asr: 1,
   offset: 20, fixed: ['05:30', '13:00', '16:00', '18:30', '21:00'], notif: true,
   onboarded: false, city: 0, cityName: 'القاهرة', theme: 'auto', wake: true, haptics: true,
-  travel: true, pageZoom: 1, startDay: 6,
+  travel: true, pageZoom: 1, startDay: 6, days: 7,
 };
 export function normalize(raw: any): State {
   const s = raw && raw.settings ? raw.settings : {};
   const k = raw && raw.khatma ? raw.khatma : {};
   return {
-    settings: { ...DEFAULTS, ...s, asr: 1, startDay: Number.isInteger(s.startDay) ? s.startDay : 6 },
+    settings: { ...DEFAULTS, ...s, asr: 1, startDay: Number.isInteger(s.startDay) ? s.startDay : 6, days: clampDays(s.days ?? 7) },
     days: (raw && raw.days) || {},
     khatma: { count: Number(k.count) || 0, counted: k.counted || {} },
     mushafPage: raw && raw.mushafPage ? Number(raw.mushafPage) : undefined,
@@ -88,10 +93,32 @@ export function windowsFor(s: Settings, date: Date) {
   return WIN_KEYS.map((k, i) => ({ i, name: WIN_NAMES[i], time: t[k] }));
 }
 
-/** Which of the seven parts is read on a date. */
-export const partIndex = (s: Settings, date: Date) => (date.getDay() - s.startDay + 7) % 7;
-/** The first day of the week (khatma) a date belongs to. */
+// ---- the khatma: n days, each with its portion ----
+export const lengthOf = (s: Settings) => clampDays(s.days ?? 7);
+export const partsOf = (s: Settings): Part[] => partsFor(lengthOf(s));
+const dayDiff = (a: Date, b: Date) => Math.round((+atMidnight(b) - +atMidnight(a)) / 864e5);
+/** Which part is read on a date. Seven days follow the weekday; other lengths count from startDate. */
+export function partIndex(s: Settings, date: Date) {
+  const n = lengthOf(s);
+  if (n === 7) return (date.getDay() - s.startDay + 7) % 7;
+  const start = s.startDate ? fromKey(s.startDate) : atMidnight(date);
+  return ((dayDiff(start, date) % n) + n) % n;
+}
+/** The first day of the khatma a date belongs to. */
 export const cycleStart = (s: Settings, date: Date) => addDays(date, -partIndex(s, date));
+/** "١٥ يومًا", "٧ أيام" */
+export const DAYS = (n: number) => (n >= 3 && n <= 10 ? `${ar(n)} أيام` : `${ar(n)} يومًا`);
+/** The short name of a day's portion: "الحزب الأول" for the seven ahzab, "الجزء ٣" for thirty days, "اليوم ٣" otherwise. */
+export function unitOf(s: Settings, d: number) {
+  const n = lengthOf(s);
+  if (n === 7) return `الحزب ${ORDINALS[d]}`;
+  if (n === 30) return `الجزء ${ar(d + 1)}`;
+  return `اليوم ${ar(d + 1)}`;
+}
+/** "حزب" for the seven ahzab, "ورد" for other lengths. */
+export const nounOf = (s: Settings) => (lengthOf(s) === 7 ? 'حزب' : 'ورد');
+/** The khatma's name: "التسبيع" for seven days, "ختمة ١٥ يومًا" otherwise. */
+export const khatmaName = (s: Settings) => (lengthOf(s) === 7 ? 'التسبيع' : `ختمة ${DAYS(lengthOf(s))}`);
 
 // ---- reader items: the pages of each sitting, in order ----
 export type RItem = { key: string; k: number; page: number; from: number; to: number; first: boolean; last: boolean };
@@ -106,6 +133,8 @@ export function itemsFor(part: Part): RItem[] {
 
 export type Plan = {
   date: Date; key: string; wd: number; dayName: string; d: number; part: Part; partTitle: string;
+  /** khatma length; the portion's short name ("الحزب الأول", "الجزء ٣", "اليوم ٣"); "حزب" or "ورد" */
+  n: number; unit: string; noun: string;
   wins: { i: number; name: string; time: Date | null }[]; cur: number; curDone: boolean; nextIdx: number;
   done: Record<number, number>; at: string | null;
   total: number; readW: number; left: number; complete: boolean; cycle: string;
@@ -113,7 +142,10 @@ export type Plan = {
 export const sitW = (part: Part, k: number) => part.sittings[k].w;
 export const sitPages = (part: Part, k: number) => part.sittings[k].to[0] - part.sittings[k].from[0] + 1;
 export const sitLabel = (part: Part, k: number) => sittingRange(part.sittings[k]);
-export const partTitleOf = (d: number) => `الحزب ${ORDINALS[d]}: ${PARTS[d].name}`;
+export const partTitleOf = (s: Settings, d: number) => {
+  const n = lengthOf(s); const name = partsOf(s)[d].name;
+  return n === 7 || n === 30 ? `${unitOf(s, d)}: ${name}` : `${unitOf(s, d)} من ${ar(n)}: ${name}`;
+};
 
 /** How much of a sitting is behind the saved place (0–1). */
 function placeFrac(part: Part, at: string | null, k: number) {
@@ -127,7 +159,7 @@ function placeFrac(part: Part, at: string | null, k: number) {
 export function plan(st: State, now: Date = new Date()): Plan {
   const s = st.settings;
   const date = wirdDate(s, now); const key = dkey(date); const wd = date.getDay();
-  const d = partIndex(s, date); const part = PARTS[d];
+  const d = partIndex(s, date); const part = partsOf(s)[d];
   const ds = st.days[key] || { done: {} };
   const done = ds.done || {};
   const wins = windowsFor(s, date);
@@ -142,7 +174,7 @@ export function plan(st: State, now: Date = new Date()): Plan {
   let readW = 0;
   part.sittings.forEach((x, k) => { readW += done[k] ? x.w : x.w * placeFrac(part, at, k); });
   return {
-    date, key, wd, dayName: DAY_NAMES[wd], d, part, partTitle: partTitleOf(d),
+    date, key, wd, dayName: DAY_NAMES[wd], d, part, partTitle: partTitleOf(s, d), n: lengthOf(s), unit: unitOf(s, d), noun: nounOf(s),
     wins, cur, curDone, nextIdx, done, at, total, readW, left: Math.max(0, total - readW), complete,
     cycle: dkey(cycleStart(s, date)),
   };
@@ -158,15 +190,21 @@ export function planForDay(st: State, key: string | null, now: Date = new Date()
   return plan(st, new Date((f ? f.getTime() : new Date(date.getFullYear(), date.getMonth(), date.getDate(), 5).getTime()) + 60000));
 }
 
-/** The seven days of the week (khatma) a day belongs to, with how far each went. */
+/** The days of the khatma a day belongs to (seven for the tasbee), with how far each went. */
 export function weekOf(st: State, P: Plan) {
-  const start = fromKey(P.cycle);
-  return Array.from({ length: 7 }, (_, d) => {
+  const start = fromKey(P.cycle); const parts = partsOf(st.settings);
+  return Array.from({ length: parts.length }, (_, d) => {
     const date = addDays(start, d); const key = dkey(date);
     const done = st.days[key]?.done || {};
     const n = [0, 1, 2, 3, 4].filter((k) => done[k]).length;
-    return { d, date, key, part: PARTS[d], n, full: n === 5 };
+    return { d, date, key, part: parts[d], unit: unitOf(st.settings, d), n, full: n === 5 };
   });
+}
+/** At most seven of those days around the given one, for a strip of days. */
+export function stripOf<T>(days: T[], d: number): T[] {
+  if (days.length <= 7) return days;
+  const a = Math.max(0, Math.min(days.length - 7, d - 3));
+  return days.slice(a, a + 7);
 }
 export const weekComplete = (st: State, P: Plan) => weekOf(st, P).every((x) => x.full);
 
@@ -179,8 +217,8 @@ export function snapshot(st: State, at: Date = new Date()): Snapshot {
   const tomorrowFajr = times(st.settings, addDays(P.date, 1)).fajr;
   const next = nextWin ? `${nextWin.name} ${fmtTime(nextWin.time)}` : `الفجر ${fmtTime(tomorrowFajr)}`;
   const progress = P.total ? P.readW / P.total : 0;
-  const day = `${P.dayName}: الحزب ${ORDINALS[P.d]}`;
-  if (P.complete) return { day, title: 'تمّ حزب اليوم', detail: P.part.name, progress: 1, next: `الفجر ${fmtTime(tomorrowFajr)}`, complete: true };
+  const day = `${P.dayName}: ${P.unit}`;
+  if (P.complete) return { day, title: `تمّ ${P.noun} اليوم`, detail: P.part.name, progress: 1, next: `الفجر ${fmtTime(tomorrowFajr)}`, complete: true };
   const title = (P.curDone && P.nextIdx > P.cur) ? `القادمة: جلسة ${w.name}` : `جلسة ${w.name}`;
   return { day, title, detail: sitLabel(P.part, P.nextIdx), progress, next, complete: false };
 }
@@ -192,7 +230,7 @@ export function upcomingNotifications(st: State, now: Date, maxCount = 60): Plan
   const offset = (s.offset || 0) * 60000;
   for (let dd = -1; dd < 15 && out.length < maxCount; dd++) {
     const date = addDays(now, dd);
-    const key = dkey(date); const d = partIndex(s, date); const part = PARTS[d];
+    const key = dkey(date); const d = partIndex(s, date); const part = partsOf(s)[d];
     const ds = st.days[key] || { done: {} };
     const wins = windowsFor(s, date);
     wins.forEach((w, k) => {
@@ -201,7 +239,7 @@ export function upcomingNotifications(st: State, now: Date, maxCount = 60): Plan
       if (at <= now) return;
       if ((ds.done || {})[k]) return;
       const mins = minutesFor(part.sittings[k].w);
-      out.push({ at, id: `${key}-${k}`, title: `جلسة ${w.name}: ${sitLabel(part, k)}`, body: `${PG(sitPages(part, k))}، نحو ${MN(mins)}. الحزب ${ORDINALS[d]} من التسبيع.` });
+      out.push({ at, id: `${key}-${k}`, title: `جلسة ${w.name}: ${sitLabel(part, k)}`, body: `${PG(sitPages(part, k))}، نحو ${MN(mins)}. ${unitOf(s, d)} من ${khatmaName(s)}.` });
     });
   }
   return out.sort((a, b) => +a.at - +b.at).slice(0, maxCount);

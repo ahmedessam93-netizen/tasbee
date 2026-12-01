@@ -10,13 +10,11 @@ import { RecitationDownloads } from '../../components/RecitationDownloads';
 import { RECITER } from '../../core/recite';
 import { downloadedCount, downloadRange, TOTAL_BYTES } from '../../quran/fonts';
 import { needsHomeScreen, notificationPermission } from '../../core/notify';
-import { ar, DAY_NAMES, fmtTime, ORDINALS, partIndex, times, WIN_KEYS, WIN_NAMES } from '../../core/plan';
+import { ar, fmtTime, times, WIN_KEYS, WIN_NAMES } from '../../core/plan';
+import { KhatmaLength } from '../../components/KhatmaLength';
 import PT from '../../core/prayer';
 import { usePlan, useStore } from '../../core/store';
 import { F, usePalette } from '../../theme';
-
-// Saturday first, as on the printed schedule
-const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
 
 export default function Settings() {
   const p = usePalette(); const tap = useTap(); const insets = useSafeAreaInsets(); const { width } = useWindowDimensions();
@@ -76,19 +74,9 @@ export default function Settings() {
           </View>
         </Panel>
 
-        <SectionTitle>التسبيع</SectionTitle>
+        <SectionTitle>الختمة</SectionTitle>
         <Panel>
-          <Txt v="h3" style={{ paddingTop: 12 }}>يوم الحزب الأول</Txt>
-          <Txt v="label">{`اليوم ${P.dayName}: الحزب ${ORDINALS[partIndex(s, P.date)]}. يتغير حزب كل يوم إذا غيّرت هذا.`}</Txt>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 12 }}>
-            {WEEK_ORDER.map((d) => (
-              <Pressable key={d} onPress={() => { tap(); setSettings({ startDay: d }); }} accessibilityRole="button" accessibilityState={{ selected: s.startDay === d }}
-                style={{ paddingHorizontal: 14, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: s.startDay === d ? p.turq : p.chipBorder, backgroundColor: s.startDay === d ? p.turqSoft : p.chip }}>
-                <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: s.startDay === d ? F.uiBold : F.ui, fontSize: 14, color: s.startDay === d ? p.turqHi : p.ink }}>{DAY_NAMES[d]}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Txt v="label" style={{ paddingBottom: 12, fontSize: 12.5 }}>كل حزب مقسوم على الصلوات الخمس، وكل جلسة تنتهي بنهاية سورة أو عند ربع حزب.</Txt>
+          <KhatmaLength />
         </Panel>
 
         <SectionTitle>المصحف على الهاتف</SectionTitle>
@@ -101,7 +89,7 @@ export default function Settings() {
           <Row first title="القارئ" sub="مرتّل، آية بعد آية. في المصحف: اضغط السمّاعة لتستمع، أو اضغط مطوّلًا على آية." right={<Txt v="label" color={p.goldLight}>{RECITER.short}</Txt>} />
           <View style={{ borderTopWidth: 1, borderTopColor: p.rule, paddingTop: 12 }}>
             <Txt v="body" style={{ fontFamily: F.uiMed }}>الاستماع بلا إنترنت</Txt>
-            <Txt v="label" style={{ marginBottom: 2 }}>نزّل تلاوة حزب لتسمعه دون اتصال. التنزيل كبير، ويُفضّل أن يكون على شبكة واي فاي.</Txt>
+            <Txt v="label" style={{ marginBottom: 2 }}>نزّل تلاوة حزب من الأحزاب السبعة لتسمعه دون اتصال. التنزيل كبير، ويُفضّل أن يكون على شبكة واي فاي.</Txt>
             <RecitationDownloads />
           </View>
         </Panel>
@@ -132,7 +120,7 @@ export default function Settings() {
           <Row first title="فكرة التطبيق" sub="على منهاج الصحابة: لماذا سبعة أيام؟" onPress={() => router.push('/idea')} right={<ChevronIcon size={16} color={p.faint} />} />
           <Row title="شارك التطبيق" sub="رابط ورمز QR" onPress={() => router.push('/share')} right={<ShareIcon size={20} color={p.gold} />} />
           {!confirmReset ? (
-            <Row title="مسح تقدّم اليوم" sub={`الحزب ${ORDINALS[P.d]}، ${P.dayName}`} onPress={() => setConfirmReset(true)} right={<Txt v="meta" color={p.danger}>مسح</Txt>} />
+            <Row title="مسح تقدّم اليوم" sub={`${P.unit}، ${P.dayName}`} onPress={() => setConfirmReset(true)} right={<Txt v="meta" color={p.danger}>مسح</Txt>} />
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: p.rule }}>
               <Txt v="body" style={{ flex: 1 }}>مسح تقدّم اليوم؟</Txt>

@@ -29,7 +29,9 @@ export const pos = (p: number, l: number, w: number) => p * 10000 + l * 100 + w;
 export const posOf = (t: [number, number, number]) => pos(t[0], t[1], t[2]);
 export const pageOfPos = (x: number) => Math.floor(x / 10000);
 
-export const surahName = (n: number) => Q.surahs[n - 1]?.[0] ?? '';
+// Surah 47 is named with honour, as in the mushafs that print «سورة سيدنا محمد ﷺ». This is the
+// surah's label, not Quran text; the page text itself is untouched.
+export const surahName = (n: number) => (n === 47 ? 'سيدنا محمد ﷺ' : Q.surahs[n - 1]?.[0] ?? '');
 export const surahPage = (n: number) => Q.surahs[n - 1]?.[1] ?? 1;
 export const juzOf = (p: number) => Q.juz[p - 1] ?? 1;
 
